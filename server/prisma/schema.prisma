@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  STAFF
+  RECEPTION
+  BARBER
+}
+
+enum QueueType {
+  WALK_IN
+  APPOINTMENT
+}
+
+enum QueueStatus {
+  WAITING
+  SERVING
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+model Shop {
+  id         String      @id @default(cuid())
+  slug       String      @unique
+  name       String
+  createdAt  DateTime    @default(now())
+  users      User[]
+  services   Service[]
+  queueItems QueueItem[]
+}
+
+model User {
+  id             String      @id @default(cuid())
+  shopId         String
+  name           String
+  email          String      @unique
+  passwordHash   String
+  role           Role        @default(BARBER)
+  chairNo        Int?
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  shop           Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  assignedQueues QueueItem[] @relation("AssignedBarber")
+
+  @@index([shopId])
+}
+
+model Service {
+  id          String      @id @default(cuid())
+  shopId      String
+  name        String
+  durationMin Int         @default(25)
+  price       Decimal     @db.Decimal(10, 2)
+  isActive    Boolean     @default(true)
+  shop        Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  queueItems  QueueItem[]
+
+  @@index([shopId])
+}
+
+model QueueItem {
+  id           String      @id @default(cuid())
+  shopId       String
+  ticketCode   String
+  customerName String
+  phone        String?
+  serviceId    String
+  barberId     String?
+  chairNo      Int?
+  type         QueueType   @default(WALK_IN)
+  status       QueueStatus @default(WAITING)
+  estWaitMin   Int         @default(0)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime    @default(now())
+
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id])
+  barber  User?   @relation("AssignedBarber", fields: [barberId], references: [id])
+
+  @@index([shopId, status, createdAt])
+}
